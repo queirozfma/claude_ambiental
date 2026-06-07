@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Atlas do Fogo — Tocantins (2022–2024)</title>
+<meta name="description" content="Atlas interativo de área queimada no Tocantins (2022–2024): polígonos de fogo, coroplético municipal (km², % do território, recorrência e vulnerabilidade), impacto em UC/TI e proximidade de rodovias."/>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="styles.css"/>
+</head>
+<body>
+<div id="loader">
+  <svg class="flame" viewBox="0 0 24 24" width="46" height="46"><path d="M12 2c1 3-2 4-2 7 0 0-2-1-2-3-2 2-3 4-3 7a7 7 0 0 0 14 0c0-4-3-6-4-9-1 2-2 2-2 2 0-3-1-4 1-7-.7.2-2 .5-3 3-.5 1.2-.4 2.4 0 3-2-1-1-3-1-3z"/></svg>
+  <p>Carregando o Atlas do Fogo…</p>
+</div>
+
+<header>
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2c1 3-2 4-2 7 0 0-2-1-2-3-2 2-3 4-3 7a7 7 0 0 0 14 0c0-4-3-6-4-9-1 2-2 2-2 2 0-3-1-4 1-7-.7.2-2 .5-3 3-.5 1.2-.4 2.4 0 3-2-1-1-3-1-3z"/></svg>
+    <div class="brand-txt">
+      <h1>Atlas do Fogo <span>&middot; Tocantins</span></h1>
+      <small>&Aacute;rea queimada 2022&ndash;2024 &middot; <span id="hdrNote"></span></small>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Se&ccedil;&otilde;es">
+    <button class="tab active" data-view="mapView" role="tab" aria-selected="true">Mapa</button>
+    <button class="tab" data-view="dashView" role="tab" aria-selected="false">Painel</button>
+    <button class="tab" data-view="aboutView" role="tab" aria-selected="false">Metodologia</button>
+  </nav>
+</header>
+
+<section id="mapView" class="view active">
+  <div id="map"></div>
+
+  <!-- painel de controle -->
+  <div class="mapctl" id="mapctl">
+    <button class="ctl-toggle" id="ctlToggle" title="Recolher/expandir" aria-label="Recolher painel">&#9776;</button>
+    <div class="ctl-body">
+      <div class="ctl-block">
+        <div class="ctl-label">Linha do tempo</div>
+        <div class="timeline">
+          <button class="yb on" data-year="2022">2022</button>
+          <button class="yb on" data-year="2023">2023</button>
+          <button class="yb on" data-year="2024">2024</button>
+          <button class="play" id="playBtn" title="Animar anos" aria-label="Animar anos">&#9658;</button>
+        </div>
+      </div>
+
+      <div class="ctl-block">
+        <div class="ctl-label">Camadas</div>
+        <label class="chk"><input type="checkbox" id="tgFogo" checked> <span>Pol&iacute;gonos de fogo</span></label>
+        <label class="chk"><input type="checkbox" id="tgMun"> <span>Coropl&eacute;tico municipal</span></label>
+        <div class="submode" id="munMode" hidden>
+          <button class="seg active" data-mode="abs">km&sup2;</button>
+          <button class="seg" data-mode="pct">% territ&oacute;rio</button>
+          <button class="seg" data-mode="rec">recorr&ecirc;ncia</button>
+          <button class="seg" data-mode="vuln">vulnerab.</button>
+        </div>
+        <label class="chk"><input type="checkbox" id="tgUC"> <span>Unidades de Conserva&ccedil;&atilde;o</span></label>
+        <label class="chk"><input type="checkbox" id="tgTI"> <span>Terras Ind&iacute;genas</span></label>
+        <label class="chk"><input type="checkbox" id="tgProt"> <span>S&oacute; fogo em UC/TI</span></label>
+      </div>
+
+      <div class="ctl-block live-block">
+        <div class="ctl-label">Ao vivo <span class="live-badge">INPE</span></div>
+        <label class="chk"><input type="checkbox" id="tgLive"> <span>Focos ativos hoje</span></label>
+        <div class="live-status" id="liveStatus">Ative para monitorar o Programa Queimadas</div>
+        <button type="button" class="live-refresh" id="btnLiveRefresh" title="Atualizar agora">&#8635; Atualizar</button>
+      </div>
+
+      <div class="note" id="ctlNote"></div>
+    </div>
+  </div>
+
+  <!-- ribbon de destaque -->
+  <div class="insight" id="insight"></div>
+
+  <div class="legend" id="legend"></div>
+</section>
+
+<section id="dashView" class="view">
+  <div id="dash">
+    <div class="dash-head">
+      <h2>Painel anal&iacute;tico &mdash; Fogo no Tocantins</h2>
+      <p id="dashIntro"></p>
+    </div>
+
+    <div class="kpis" id="kpis"></div>
+
+    <h3 class="section-title">Panorama temporal</h3>
+    <div class="grid">
+      <div class="card"><h3>&Aacute;rea queimada por ano</h3><p class="sub">km&sup2; &middot; fonte: <code>mun_fogo.xlsx</code></p><div class="cwrap"><canvas id="chAno"></canvas></div></div>
+      <div class="card"><h3>Fogo &times; proximidade de rodovias</h3><p class="sub">% da &aacute;rea queimada do ano <b>at&eacute; X km</b> de uma rodovia (faixas acumuladas). Buffer original em graus &rarr; km aprox.</p><div class="cwrap"><canvas id="chRod"></canvas></div></div>
+    </div>
+
+    <h3 class="section-title">Onde o fogo se concentra</h3>
+    <div class="grid">
+      <div class="card tall"><h3>Top 15 munic&iacute;pios &mdash; km&sup2;</h3><p class="sub">&aacute;rea queimada acumulada 2022&ndash;2024</p><div class="cwrap"><canvas id="chMun"></canvas></div></div>
+      <div class="card tall"><h3>Top 15 munic&iacute;pios &mdash; % do territ&oacute;rio</h3><p class="sub">soma 2022&ndash;2024 &divide; &aacute;rea do munic&iacute;pio (pode passar de 100% se repetiu entre anos)</p><div class="cwrap"><canvas id="chMunPct"></canvas></div></div>
+    </div>
+
+    <h3 class="section-title">&Aacute;reas protegidas &amp; vulnerabilidade</h3>
+    <div class="grid">
+      <div class="card"><h3>Fogo dentro &times; fora de &aacute;reas protegidas</h3><p class="sub">km&sup2; por ano (acumulado) &mdash; sem dupla contagem: UC&cap;TI exibida &agrave; parte</p><div class="cwrap"><canvas id="chProt"></canvas></div></div>
+      <div class="card"><h3>Recorr&ecirc;ncia do fogo</h3><p class="sub">munic&iacute;pios por n&ordm; de anos com fogo significativo (&gt;1% do territ&oacute;rio)</p><div class="cwrap"><canvas id="chRec"></canvas></div></div>
+      <div class="card wide"><h3>Mapa de vulnerabilidade municipal</h3><p class="sub">cada bolha &eacute; um munic&iacute;pio: <b>x</b> = % do territ&oacute;rio queimado, <b>y</b> = % em &aacute;rea protegida, <b>tamanho</b> = km&sup2; queimados, <b>cor</b> = anos com fogo</p><div class="cwrap" style="height:380px"><canvas id="chVuln"></canvas></div></div>
+    </div>
+
+    <h3 class="section-title">Fatores ambientais</h3>
+    <div class="grid">
+      <div class="card tall"><h3>&Aacute;rea queimada por vegeta&ccedil;&atilde;o</h3><p class="sub">km&sup2; por classe (IBGE)</p><div class="cwrap"><canvas id="chVeg"></canvas></div></div>
+      <div class="card"><h3>Por ordem de solo</h3><p class="sub">km&sup2;</p><div class="cwrap"><canvas id="chSolo"></canvas></div></div>
+      <div class="card"><h3>Por regi&atilde;o intermedi&aacute;ria</h3><p class="sub">km&sup2;</p><div class="cwrap"><canvas id="chReg"></canvas></div></div>
+    </div>
+
+    <h3 class="section-title">Metodologia da sele&ccedil;&atilde;o</h3>
+    <div class="grid">
+      <div class="card wide"><h3>Justificativa (an&aacute;lise de Pareto)</h3><p class="sub">Por que 10% dos pol&iacute;gonos bastam: eles concentram a maior parte da &aacute;rea queimada.</p>
+        <table class="mini" id="paretoTbl"></table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="aboutView" class="view">
+  <div id="about"></div>
+</section>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="data.js"></script>
+<script src="live-fire.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
